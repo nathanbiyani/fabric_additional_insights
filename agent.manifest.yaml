@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/microsoft/AgentSchema/refs/heads/main/schemas/v1.0/AgentManifest.yaml
+name: additional-insights
+displayName: "Additional Insights (Fabric + Foundry)"
+description: >
+  Analytics agent that answers business data questions via Fabric Data Agent
+  and proactively surfaces hidden patterns through subgroup comparison analysis.
+  Built on Microsoft Foundry with Fabric MCP integration.
+metadata:
+  tags:
+    - AI Agent Hosting
+    - Responses Protocol
+    - Bring Your Own
+    - Python
+    - Fabric
+template:
+  name: additional-insights
+  kind: hosted
+  protocols:
+    - protocol: responses
+      version: 1.0.0
+  environment_variables:
+    - name: AZURE_AI_MODEL_DEPLOYMENT_NAME
+      value: "{{AZURE_AI_MODEL_DEPLOYMENT_NAME}}"
+    - name: FABRIC_WORKSPACE_ID
+      value: "{{FABRIC_WORKSPACE_ID}}"
+    - name: FABRIC_AGENT_ID
+      value: "{{FABRIC_AGENT_ID}}"
+    - name: FABRIC_API_VERSION
+      value: "{{FABRIC_API_VERSION}}"
+    - name: SEMANTIC_MODEL_ID
+      value: "{{SEMANTIC_MODEL_ID}}"
+    - name: CONTENT_SAFETY_ENDPOINT
+      value: "{{CONTENT_SAFETY_ENDPOINT}}"
+resources:
+  - kind: model
+    id: gpt-5.4
+    name: AZURE_AI_MODEL_DEPLOYMENT_NAME

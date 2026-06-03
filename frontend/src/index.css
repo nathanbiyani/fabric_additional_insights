@@ -1,0 +1,37 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Agent markdown rendering */
+.agent-markdown table {
+  @apply w-full border-collapse my-3 text-sm;
+}
+.agent-markdown th {
+  @apply bg-slate-100 border border-slate-200 px-3 py-2 text-left font-semibold;
+}
+.agent-markdown td {
+  @apply border border-slate-200 px-3 py-2;
+}
+.agent-markdown p {
+  @apply my-1.5;
+}
+.agent-markdown strong {
+  @apply font-semibold text-slate-900;
+}
+.agent-markdown ol {
+  @apply list-decimal list-inside my-2 space-y-1;
+}
+.agent-markdown ul {
+  @apply list-disc list-inside my-2 space-y-1;
+}
+
+/* Typing indicator */
+@keyframes blink {
+  0%, 80%, 100% { opacity: 0.2; }
+  40% { opacity: 1; }
+}
+.typing-dot {
+  animation: blink 1.4s infinite both;
+}
+.typing-dot:nth-child(2) { animation-delay: 0.2s; }
+.typing-dot:nth-child(3) { animation-delay: 0.4s; }
