@@ -1,13 +1,16 @@
 """Run DAX queries against a Power BI semantic model."""
 
 import json
+import logging
 import urllib.request
+import urllib.error
 
 from azure.identity import DefaultAzureCredential
 
 from backend.config import POWERBI_API_SCOPE, POWERBI_API_URL
 
 _credential = DefaultAzureCredential()
+logger = logging.getLogger(__name__)
 
 
 def run_dax(query: str) -> list[dict]:
@@ -28,6 +31,11 @@ def run_dax(query: str) -> list[dict]:
         },
         method="POST",
     )
-    resp = urllib.request.urlopen(req)
+    try:
+        resp = urllib.request.urlopen(req)
+    except urllib.error.HTTPError as e:
+        error_body = e.read().decode()[:1000]
+        logger.error("Power BI executeQueries failed: HTTP %s — %s", e.code, error_body)
+        raise RuntimeError(f"Power BI API error {e.code}: {error_body}") from e
     data = json.loads(resp.read())
     return data["results"][0]["tables"][0]["rows"]

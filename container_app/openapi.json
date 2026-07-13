@@ -1,0 +1,320 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "Additional Insights API",
+    "description": "Cross-tenant bridge for the Additional Insights analytics agent. Provides natural-language data querying, DAX generation, and outlier detection over a Fabric semantic model.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://fabric-insights-bridge.greenmeadow-694143d2.eastus.azurecontainerapps.io",
+      "description": "Azure Container App"
+    }
+  ],
+  "security": [
+    {
+      "ApiKeyAuth": []
+    }
+  ],
+  "paths": {
+    "/api/query": {
+      "post": {
+        "operationId": "queryDataAgent",
+        "summary": "Query the Fabric Data Agent",
+        "description": "Send a natural-language business question about AdventureWorks sales data. The Fabric Data Agent translates it to DAX, runs it against the semantic model, and returns the answer as text.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["question"],
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "description": "Natural-language business question (e.g., 'What are total sales by country?')"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response with the data answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "answer": {
+                      "type": "string",
+                      "description": "The text answer from the Fabric Data Agent"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/generate-dax": {
+      "post": {
+        "operationId": "generateDax",
+        "summary": "Generate and parse a DAX query",
+        "description": "Translates a natural-language question into a DAX query and parses it to extract the primary dimension, all dimensions, filters, and metric. Does NOT execute the query.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["question"],
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "description": "Business question to translate into DAX"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Parsed DAX result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dax_query": {
+                      "type": "string",
+                      "description": "The raw generated DAX query"
+                    },
+                    "primary_dimension": {
+                      "type": "string",
+                      "description": "The main grouping column (e.g., 'Customer[Country-Region]')"
+                    },
+                    "all_dimensions": {
+                      "type": "array",
+                      "items": { "type": "string" },
+                      "description": "All dimension columns found in the query"
+                    },
+                    "filters": {
+                      "type": "object",
+                      "additionalProperties": { "type": "string" },
+                      "description": "Column-to-value filter pairs extracted from the query"
+                    },
+                    "metric": {
+                      "type": "string",
+                      "description": "The identified metric (e.g., 'Sales Amount', 'Order Quantity')"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/subgroup": {
+      "post": {
+        "operationId": "runSubgroupComparison",
+        "summary": "Run subgroup comparison and outlier detection",
+        "description": "Runs grouped DAX queries across comparison dimensions, computes z-scores, and returns outliers. Requires the output of generate-dax plus a list of orthogonal comparison dimensions.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["generate_dax_result", "comparison_dimensions"],
+                "properties": {
+                  "generate_dax_result": {
+                    "type": "object",
+                    "description": "The full JSON object returned by the generate-dax endpoint",
+                    "properties": {
+                      "dax_query": { "type": "string" },
+                      "primary_dimension": { "type": "string" },
+                      "all_dimensions": { "type": "array", "items": { "type": "string" } },
+                      "filters": { "type": "object", "additionalProperties": { "type": "string" } },
+                      "metric": { "type": "string" }
+                    }
+                  },
+                  "comparison_dimensions": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "2-3 orthogonal dimension columns to compare against (must NOT include primary_dimension or filter columns)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Array of outlier records sorted by z-score severity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "dimension": { "type": "string" },
+                      "value": { "type": "string" },
+                      "metric_value": { "type": "number" },
+                      "group_mean": { "type": "number" },
+                      "z_score": { "type": "number" },
+                      "pct_deviation": { "type": "number" },
+                      "primary_value": { "type": "string" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/ask": {
+      "post": {
+        "operationId": "askFullAgent",
+        "summary": "Full agent flow — query, generate DAX, and detect outliers in one call",
+        "description": "Runs the complete analytics pipeline: (1) queries the Fabric Data Agent for a direct answer, (2) generates DAX to parse the user's intent, (3) auto-selects orthogonal comparison dimensions and runs subgroup comparison to detect outliers. Returns all results combined.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["question"],
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "description": "Natural-language business question"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Combined result from all pipeline steps",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data_answer": {
+                      "type": "string",
+                      "description": "Direct text answer from the Fabric Data Agent"
+                    },
+                    "dax_result": {
+                      "type": "object",
+                      "description": "Parsed DAX intent (dimensions, filters, metric)",
+                      "properties": {
+                        "dax_query": { "type": "string" },
+                        "primary_dimension": { "type": "string" },
+                        "all_dimensions": { "type": "array", "items": { "type": "string" } },
+                        "filters": { "type": "object", "additionalProperties": { "type": "string" } },
+                        "metric": { "type": "string" }
+                      }
+                    },
+                    "outliers": {
+                      "type": "array",
+                      "description": "Detected outliers from subgroup comparison",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "dimension": { "type": "string" },
+                          "value": { "type": "string" },
+                          "metric_value": { "type": "number" },
+                          "group_mean": { "type": "number" },
+                          "z_score": { "type": "number" },
+                          "pct_deviation": { "type": "number" },
+                          "primary_value": { "type": "string" }
+                        }
+                      }
+                    },
+                    "comparison_dimensions_used": {
+                      "type": "array",
+                      "items": { "type": "string" },
+                      "description": "The dimensions that were auto-selected for comparison"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-api-key",
+        "description": "API key for cross-tenant access"
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Bad request — missing or invalid parameters",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": { "type": "string" }
+              }
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Invalid or missing API key",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": { "type": "string" }
+              }
+            }
+          }
+        }
+      },
+      "ServerError": {
+        "description": "Internal server error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
